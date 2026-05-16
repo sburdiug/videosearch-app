@@ -8,3 +8,6 @@ data/downloads/*
 data/imports/*
 !data/imports/.gitkeep
 *.wav
+/build
+/dist
+StreamSearcher.spec
