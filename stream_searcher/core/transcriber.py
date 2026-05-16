@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -51,7 +52,13 @@ class Transcriber:
         )
         return self._model
 
-    def transcribe(self, audio_path: Path) -> list[TranscriptChunk]:
+    def transcribe(
+        self,
+        audio_path: Path,
+        *,
+        progress_callback: Callable[[float], None] | None = None,
+        total_duration: float | None = None,
+    ) -> list[TranscriptChunk]:
         model = self._get_model()
         try:
             segments, _ = model.transcribe(
@@ -63,6 +70,7 @@ class Transcriber:
             raise TranscriptionError(f"faster-whisper failed: {exc}") from exc
 
         result: list[TranscriptChunk] = []
+        known_duration = float(total_duration) if total_duration and total_duration > 0 else None
         for segment in segments:
             text = segment.text.strip()
             if not text:
@@ -74,5 +82,7 @@ class Transcriber:
                     text=text,
                 )
             )
+            if progress_callback and known_duration:
+                percent = (float(segment.end) / known_duration) * 100.0
+                progress_callback(max(0.0, min(99.0, percent)))
         return result
-

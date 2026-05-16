@@ -21,6 +21,7 @@ from stream_searcher.settings import AVAILABLE_MODEL_SIZES, DEFAULT_MODEL_SIZE
 
 class VideoListWidget(QWidget):
     add_video_clicked = Signal()
+    delete_video_clicked = Signal()
     create_transcript_clicked = Signal()
     add_chat_clicked = Signal()
     selected_video_changed = Signal(object)
@@ -28,9 +29,9 @@ class VideoListWidget(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
 
-        self.video_table = QTableWidget(0, 5)
+        self.video_table = QTableWidget(0, 7)
         self.video_table.setHorizontalHeaderLabels(
-            ["ID", "Название", "Длительность", "Статус", "Путь"]
+            ["ID", "Название", "Источник", "Длительность", "Статус", "Скачивание", "Путь"]
         )
         self.video_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.video_table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
@@ -38,6 +39,7 @@ class VideoListWidget(QWidget):
         self.video_table.horizontalHeader().setStretchLastSection(True)
 
         self.add_video_button = QPushButton("Добавить видео")
+        self.delete_video_button = QPushButton("Удалить видео")
         self.transcript_button = QPushButton("Создать транскрипт")
         self.add_chat_button = QPushButton("Добавить чат")
         self.status_label = QLabel("")
@@ -51,6 +53,7 @@ class VideoListWidget(QWidget):
 
         controls_layout = QHBoxLayout()
         controls_layout.addWidget(self.add_video_button)
+        controls_layout.addWidget(self.delete_video_button)
         controls_layout.addWidget(self.transcript_button)
         controls_layout.addWidget(self.add_chat_button)
         controls_layout.addWidget(QLabel("Модель Whisper:"))
@@ -66,6 +69,7 @@ class VideoListWidget(QWidget):
         root_layout.addWidget(self.status_label)
 
         self.add_video_button.clicked.connect(self.add_video_clicked.emit)
+        self.delete_video_button.clicked.connect(self.delete_video_clicked.emit)
         self.transcript_button.clicked.connect(self.create_transcript_clicked.emit)
         self.add_chat_button.clicked.connect(self.add_chat_clicked.emit)
 
@@ -78,10 +82,20 @@ class VideoListWidget(QWidget):
             self.video_table.setItem(
                 row_index,
                 2,
+                QTableWidgetItem(video.source_type),
+            )
+            self.video_table.setItem(
+                row_index,
+                3,
                 QTableWidgetItem(_format_duration(video.duration)),
             )
-            self.video_table.setItem(row_index, 3, QTableWidgetItem(video.status))
-            self.video_table.setItem(row_index, 4, QTableWidgetItem(video.file_path))
+            self.video_table.setItem(row_index, 4, QTableWidgetItem(_human_status(video.status)))
+            self.video_table.setItem(
+                row_index,
+                5,
+                QTableWidgetItem(_human_download_status(video.download_status)),
+            )
+            self.video_table.setItem(row_index, 6, QTableWidgetItem(video.file_path))
         if video_list and self.video_table.currentRow() == -1:
             self.video_table.selectRow(0)
 
@@ -100,8 +114,17 @@ class VideoListWidget(QWidget):
     def selected_model_size(self) -> str:
         return str(self.model_combo.currentData())
 
+    def set_selected_model_size(self, model_size: str) -> None:
+        index = self.model_combo.findData(model_size)
+        if index >= 0:
+            self.model_combo.setCurrentIndex(index)
+
     def set_status_message(self, text: str) -> None:
         self.status_label.setText(text)
+
+    def set_transcription_busy(self, busy: bool) -> None:
+        self.transcript_button.setEnabled(not busy)
+        self.model_combo.setEnabled(not busy)
 
     def _emit_selection_change(self) -> None:
         self.selected_video_changed.emit(self.current_video_id())
@@ -115,3 +138,34 @@ def _format_duration(duration_seconds: float | None) -> str:
     minutes, seconds = divmod(rem, 60)
     return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
 
+
+def _human_status(value: str) -> str:
+    labels = {
+        "metadata_loaded": "Метаданные загружены",
+        "download_pending": "Ожидает скачивания",
+        "downloading": "Скачивается",
+        "downloaded": "Скачано",
+        "audio_extracted": "Аудио извлечено",
+        "transcribing": "Распознается речь",
+        "transcribed": "Транскрипт готов",
+        "chat_downloading": "Скачивается чат",
+        "chat_imported": "Чат импортирован",
+        "failed": "Ошибка",
+        "added": "Добавлено",
+        "ready": "Готово",
+        "error": "Ошибка",
+    }
+    return labels.get(value, value or "—")
+
+
+def _human_download_status(value: str | None) -> str:
+    if not value:
+        return "—"
+    labels = {
+        "pending": "Ожидает",
+        "running": "Скачивается",
+        "done": "Скачано",
+        "failed": "Ошибка",
+        "cancelled": "Отменено",
+    }
+    return labels.get(value, value)

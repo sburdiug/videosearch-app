@@ -12,6 +12,14 @@ class Video:
     duration: float | None
     created_at: str
     status: str
+    source_type: str
+    source_url: str | None
+    external_id: str | None
+    channel_name: str | None
+    channel_id: str | None
+    thumbnail_url: str | None
+    download_status: str | None
+    downloaded_at: str | None
 
 
 @dataclass(slots=True)
@@ -30,6 +38,21 @@ class ChatMessage:
     time_offset: float
     username: str
     message: str
+    raw_json: str | None
+
+
+@dataclass(slots=True)
+class Download:
+    id: int
+    video_id: int | None
+    source_url: str
+    download_type: str
+    quality: str | None
+    status: str
+    progress: float | None
+    error_message: str | None
+    created_at: str
+    finished_at: str | None
 
 
 @dataclass(slots=True)
@@ -41,4 +64,3 @@ class SearchResult:
     end_time: float
     text: str
     username: str | None = None
-
