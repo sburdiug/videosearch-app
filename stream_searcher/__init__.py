@@ -1,0 +1,2 @@
+"""Stream Searcher MVP package."""
+
